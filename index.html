@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SMS Spam Check</title>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:#e8edf3;--card:#fff;--ink:#14233b;--muted:#526079;--accent:#2456c9;--spam:#b3261e;--ham:#17643f;--warn:#8a5300}
+@media (prefers-color-scheme:dark){:root{--bg:#101722;--card:#1b2534;--ink:#e8eef8;--muted:#a5b2c8;--accent:#8fb0ff;--spam:#ff9a92;--ham:#72d6a4;--warn:#f2bd5c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Atkinson Hyperlegible",Verdana,sans-serif}
+main{max-width:34rem;margin:0 auto;padding:2.5rem 1rem}
+h1{font-size:2.2rem;line-height:1.15;margin:0 0 .5rem}
+p{color:var(--muted);margin:.4rem 0 1.2rem}
+textarea{width:100%;min-height:8rem;padding:1rem;font:inherit;color:var(--ink);background:var(--card);border:2px solid transparent;border-radius:1.2rem 1.2rem 1.2rem .25rem;resize:vertical}
+textarea:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button{font:inherit;cursor:pointer;border-radius:2rem;border:1.5px solid var(--accent);background:none;color:var(--accent);padding:.35rem .9rem}
+#check{display:block;width:100%;margin:.8rem 0;padding:.75rem;font-weight:700;background:var(--accent);color:var(--card)}
+button:disabled{opacity:.5;cursor:wait}
+.try{display:flex;gap:.5rem;flex-wrap:wrap}
+#result{margin-top:1.5rem;padding:1.1rem 1.2rem;background:var(--card);border-radius:.6rem;border-left:.5rem solid var(--c)}
+#result h2{margin:0;color:var(--c)}
+#result p{color:var(--ink);margin:.4rem 0 0}
+footer{margin-top:2rem;font-size:.85rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Is that SMS safe?</h1>
+  <p>Paste a message to check it for spam. It stays on your device.</p>
+  <textarea id="msg" aria-label="SMS message" placeholder="Paste the message here"></textarea>
+  <button id="check" disabled>Loading model…</button>
+  <div class="try">
+    <button data-s="Congratulations! You have won a 1000 cash prize. Call 09061701461 to claim now">Try a prize message</button>
+    <button data-s="Are we still meeting for the project review at 4 pm?">Try a normal message</button>
+  </div>
+  <div id="result" aria-live="polite" hidden></div>
+  <footer>Student project using a Linear SVM trained on the SMS Spam Collection and IMC25 smishing reports (English). It can miss newer scams. Never share an OTP or PIN, whatever the result says.</footer>
+</main>
+<script src="predict.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let model;
+fetch("model.json").then(r => { if (!r.ok) throw 0; return r.json(); })
+  .then(m => { model = m; $("check").disabled = false; $("check").textContent = "Check message"; })
+  .catch(() => $("check").textContent = "Model did not load. Refresh the page.");
+function show(color, title, text) {
+  const box = $("result");
+  box.hidden = false;
+  box.style.setProperty("--c", color);
+  box.replaceChildren(Object.assign(document.createElement("h2"), { textContent: title }),
+    Object.assign(document.createElement("p"), { textContent: text }));
+}
+function check() {
+  const text = $("msg").value.trim();
+  if (!model) return;
+  if (!text) return show("var(--accent)", "No message yet", "Paste or type a message first.");
+  const r = predict(text, model);
+  if (r.spam) show("var(--spam)", "Looks like spam",
+    "Do not open links, call numbers or share details." + (r.clues.length ? " Words that raised the score: " + r.clues.join(", ") + "." : ""));
+  else if (r.signs.length) show("var(--warn)", "Be careful",
+    "This message " + r.signs.join(" and ") + ". Verify who sent it before doing anything.");
+  else show("var(--ham)", "No spam pattern found", "This is not a guarantee. Verify any request for money or personal details.");
+}
+$("check").onclick = check;
+document.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { $("msg").value = b.dataset.s; check(); });
+</script>
+</body>
+</html>

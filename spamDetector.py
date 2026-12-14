@@ -1,7 +1,7 @@
 """SMS spam detection: TF-IDF features + classical ML classifiers.
 Run:  python spam_detector.py sms.tsv
 Data: tab-separated file, columns label (ham/spam) and message."""
-import sys, csv, time
+import os, sys, csv, time
 import pandas as pd
 from sklearn.model_selection import train_test_split, StratifiedKFold, cross_val_score
 from sklearn.pipeline import Pipeline, FeatureUnion
@@ -25,7 +25,11 @@ MODELS = {
     "Random Forest": RandomForestClassifier(n_estimators=200, random_state=42),
 }
 
-df = pd.read_csv(sys.argv[1], sep="\t", names=["label", "text"], quoting=csv.QUOTE_NONE)
+args = [a for a in sys.argv[1:] if not a.startswith("--")]
+path = args[0] if args else os.path.join(os.path.dirname(os.path.abspath(__file__)), "sms.tsv")
+if not os.path.exists(path):
+    sys.exit(f"Dataset not found: {path}\nPut sms.tsv in the same folder as this script.")
+df = pd.read_csv(path, sep="\t", names=["label", "text"], quoting=csv.QUOTE_NONE)
 print("raw", len(df), df.label.value_counts().to_dict())
 df = df.drop_duplicates(subset="text")
 print("unique", len(df), df.label.value_counts().to_dict())
